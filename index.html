@@ -1695,8 +1695,8 @@ function cleanPart(text) {
 }
 
 function normalisePart(part) {
-  // 1. Strip known supplier prefixes (TUB, TGL, TG — longest first)
-  const prefixMatch = part.match(/^(TUB|TGL|TG)(.+)$/i);
+  // 1. Strip known supplier prefixes (TUB, TGL, TG, ABF — longest first)
+  const prefixMatch = part.match(/^(TUB|TGL|TG|ABF)(.+)$/i);
   if (prefixMatch && prefixMatch[2].length >= 2) {
     part = prefixMatch[2];
   }
