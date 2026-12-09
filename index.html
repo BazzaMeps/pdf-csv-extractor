@@ -306,7 +306,7 @@
 <body>
 <div class="wrap">
   <h1>Bazza's PDF → CSV Order Extractor ©</h1>
-  <p class="sub">Extract part numbers and quantities from customer purchase order PDFs, review, edit, then export CSV. v14</p>
+  <p class="sub">Extract part numbers and quantities from customer purchase order PDFs, review, edit, then export CSV. v15</p>
 
   <div class="grid">
     <div class="card">
@@ -940,6 +940,9 @@ async function extractFromPdf(file, debug = false) {
       case 'qty-first-product-code':
         rows = extractByQtyFirstProductCode(lines, debug);
         break;
+      case '3g-bracket':
+        rows = extractBy3GBracket(lines, debug);
+        break;
       case 'dingbro':
         rows = extractByDingbro(lines, debug);
         break;
@@ -1001,6 +1004,9 @@ function detectLayout(pageText, lines) {
 
   // HB Commercial: "QTY PART NO DESCRIPTION UNIT COST AMOUNT VAT"
   if (pageText.includes('QTY PART NO DESCRIPTION UNIT COST AMOUNT VAT')) return 'hb-commercial';
+
+  // 3G Truck & Trailer: "ITEM PART NUMBER DESCRIPTION QTY NETT PRICE EXT PRICE" - part = text in brackets with Z added
+  if (pageText.includes('ITEM PART NUMBER DESCRIPTION QTY NETT PRICE EXT PRICE')) return '3g-bracket';
 
   // Paneltex: "QTY ORDERED PRODUCT CODE PRODUCT DESCRIPTION UNIT PRICE NET AMOUNT" (qty FIRST, part second)
   if (pageText.includes('QTY ORDERED PRODUCT CODE PRODUCT DESCRIPTION UNIT PRICE NET AMOUNT')) return 'qty-first-product-code';
@@ -1206,6 +1212,24 @@ function extractByHBCommercial(lines, debug = false) {
     if (!isLikelyPart(part)) continue;
     rows.push({ part, qty, method: 'hb-commercial' });
     if (debug) debugLog(`HB-COMMERCIAL → ${text}`);
+  }
+  return rows;
+}
+
+/**
+ * 3G Truck & Trailer: Item | Part Number | (Their ref) Description | Qty | Nett Price | Ext Price
+ * We use the reference IN BRACKETS as the part and put a Z in front of it, e.g. (MA1124) -> ZMA1124.
+ * The 3G part-number column is ignored. Lines without a bracketed reference are ignored.
+ */
+function extractBy3GBracket(lines, debug = false) {
+  const rows = [];
+  for (const line of lines) {
+    const text = joinLine(line);
+    if (!text) continue;
+    const m = text.match(/^\s*\d+\s+\S+\s+\(([^()\s]+)\)\s+.*?\s(\d+)\s+\d[\d,]*\.\d{2}\s+\d[\d,]*\.\d{2}\s*$/);
+    if (!m) continue;
+    rows.push({ part: 'Z' + m[1].toUpperCase(), qty: m[2], method: '3g-bracket' });
+    if (debug) debugLog(`3G → ${text}`);
   }
   return rows;
 }
